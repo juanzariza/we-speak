@@ -1,0 +1,488 @@
+================================================================================
+  WE SPEAK - DOCUMENTACIÓN TÉCNICA DEL SISTEMA
+  Versión: 1.0  |  Fecha: Abril 2026  |  Autor: Equipo de Desarrollo
+================================================================================
+
+ÍNDICE
+------
+  1. Descripción General del Proyecto
+  2. Arquitectura del Sistema
+  3. Stack Tecnológico
+  4. Estructura del Proyecto
+  5. Modelo de Base de Datos
+  6. Módulo de Autenticación
+  7. Sistema de Roles y Permisos
+  8. Módulo de Gamificación
+  9. Módulo de Chatbot IA
+  10. Flujo de Datos Principal
+  11. Variables de Entorno
+  12. Seguridad
+
+================================================================================
+1. DESCRIPCIÓN GENERAL DEL PROYECTO
+================================================================================
+
+WE SPEAK es una plataforma educativa multi-plataforma diseñada para la enseñanza
+interactiva del idioma inglés. El sistema combina:
+
+  - Lecciones estructuradas con contenido multimedia
+  - Quizzes evaluativos con retroalimentación inmediata
+  - Un chatbot de inteligencia artificial (IA) para práctica conversacional
+  - Un sistema de gamificación (XP, niveles, logros, rachas diarias)
+  - Autenticación segura con JWT y Google OAuth 2.0
+
+La plataforma sirve a tres tipos de usuarios:
+  * Administrador (admin)  : gestión total del sistema
+  * Profesor (profesor)    : supervisión y creación de contenido
+  * Estudiante (estudiante): consumo de contenido y aprendizaje
+
+================================================================================
+2. ARQUITECTURA DEL SISTEMA
+================================================================================
+
+La arquitectura sigue el patrón cliente-servidor con tres capas principales:
+
+  ┌─────────────────────────────────────────────────────────────────┐
+  │                        CAPA DE PRESENTACIÓN                      │
+  │  ┌─────────────────────┐    ┌───────────────────────────────┐   │
+  │  │   App Móvil (Kivy)  │    │  Web Frontend (React + Vite)  │   │
+  │  │   Python 3.x        │    │  JavaScript / React 19        │   │
+  │  │   puerto: local     │    │  puerto: 5173                 │   │
+  │  └──────────┬──────────┘    └──────────────┬────────────────┘   │
+  └─────────────┼────────────────────────────── ┼───────────────────┘
+                │  HTTP REST (JSON)              │  HTTP REST (JSON)
+                │                               │
+  ┌─────────────▼───────────────────────────────▼───────────────────┐
+  │                        CAPA DE NEGOCIO                           │
+  │              Backend: FastAPI (Python)  puerto: 8000             │
+  │  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌────────────────────┐  │
+  │  │  Auth    │ │ Lecciones│ │  Quizzes │ │ Admin / OAuth      │  │
+  │  │  JWT +   │ │  REST    │ │  REST    │ │ Gestión de Roles   │  │
+  │  │  Google  │ │          │ │          │ │                    │  │
+  │  └──────────┘ └──────────┘ └──────────┘ └────────────────────┘  │
+  │  ┌──────────────────────────────────────┐                        │
+  │  │  Chatbot (LangChain + OpenAI GPT)    │                        │
+  │  └──────────────────────────────────────┘                        │
+  └────────────────────────────┬────────────────────────────────────┘
+                               │  SQLAlchemy ORM
+  ┌────────────────────────────▼────────────────────────────────────┐
+  │                        CAPA DE DATOS                             │
+  │                    SQLite  (app.db)                              │
+  └─────────────────────────────────────────────────────────────────┘
+
+Servicios externos:
+  - Google OAuth 2.0 API  → Autenticación social
+  - OpenAI API            → Motor del chatbot conversacional
+
+================================================================================
+3. STACK TECNOLÓGICO
+================================================================================
+
+  BACKEND
+  -------
+  Lenguaje       : Python 3.x
+  Framework      : FastAPI >= 0.100.0
+  Servidor ASGI  : Uvicorn (con soporte standard)
+  ORM            : SQLAlchemy >= 2.0
+  Base de Datos  : SQLite (archivo app.db)
+  Autenticación  : python-jose (JWT) + bcrypt (hash de contraseñas)
+  OAuth 2.0      : httpx (cliente HTTP para intercambio de tokens Google)
+  Chatbot        : LangChain + langchain-openai
+  - Variables Env  : python-dotenv (pydantic-settings)
+  Validación     : Pydantic >= 2.0
+
+  FRONTEND WEB
+  ------------
+  Framework      : React 19
+  Bundler        : Vite 8
+  Lenguaje       : JavaScript (ES Modules)
+  HTTP Client    : Axios 1.6 / Fetch API nativa
+  Estilos        : CSS puro (App.css, index.css)
+  Enrutamiento   : React Router DOM
+
+  APP MÓVIL
+  ---------
+  Framework      : Kivy 2.3.0
+  Lenguaje       : Python 3.x
+  HTTP Client    : requests
+  Persistencia   : kivy.storage.jsonstore (JSON local)
+  Gestión UI     : ScreenManager con SlideTransition
+
+================================================================================
+4. ESTRUCTURA DEL PROYECTO
+================================================================================
+
+  mobile-chatbot-app/
+  │
+  ├── backend/                        ← Servidor FastAPI
+  │   ├── main.py                     ← Punto de entrada; endpoints REST
+  │   ├── auth.py                     ← Lógica JWT (crear/decodificar tokens)
+  │   ├── models.py                   ← Modelos SQLAlchemy (tablas BD)
+  │   ├── database.py                 ← Conexión y sesión SQLAlchemy
+  │   ├── chatbot.py                  ← Integración LangChain/OpenAI
+  │   ├── requirements.txt            ← Dependencias Python del backend
+  │   ├── .env                        ← Variables de entorno (NO versionar)
+  │   └── app.db                      ← Base de datos SQLite
+  │
+  ├── mobile/                         ← App móvil Kivy
+  │   ├── main.py                     ← Punto de entrada Kivy; ScreenManager
+  │   ├── requirements.txt            ← Dependencias Python del móvil
+  │   └── screens/                    ← Pantallas de la aplicación
+  │       ├── welcome_screen.py       ← Pantalla de bienvenida
+  │       ├── login_screen.py         ← Pantalla de login
+  │       ├── register_screen.py      ← Pantalla de registro
+  │       ├── home_screen.py          ← Menú principal
+  │       ├── lessons_screen.py       ← Lista de lecciones
+  │       ├── quiz_screen.py          ← Quizzes interactivos
+  │       ├── profile_screen.py       ← Perfil y estadísticas
+  │       └── chatbot_screen.py       ← Chat con IA
+  │
+  ├── app.db                          ← Base de datos SQLite (Raíz)
+  ├── setup_environment.bat           ← Script de automatización
+  │
+  ├── web_frontend/                   ← Frontend React
+  │   ├── src/
+  │   │   ├── App.jsx                 ← Componente raíz + enrutamiento
+  │   │   ├── main.jsx                ← Punto de entrada React
+  │   │   ├── screens/                ← Pantallas por rol
+  │   │   │   ├── LoginScreen.jsx
+  │   │   │   ├── AdminDashboard.jsx
+  │   │   │   ├── TeacherDashboard.jsx
+  │   │   │   └── StudentDashboard.jsx
+  │   │   ├── components/
+  │   │   │   └── ProtectedRoute.jsx  ← Guardia de rutas por rol
+  │   │   └── styles/
+  │   ├── package.json
+  │   └── vite.config.js
+  │
+  └── documentacion/                  ← Este directorio
+      ├── documentacion.txt           ← Documentación técnica (este archivo)
+      ├── manualdeuso.txt             ← Manual de usuario por roles
+      ├── api_referencia.txt          ← Referencia completa de la API REST
+      ├── instalacion.txt             ← Guía de instalación y despliegue
+      └── diagrama_bd.txt             ← Esquema y relaciones de la BD
+
+================================================================================
+5. MODELO DE BASE DE DATOS
+================================================================================
+
+TABLA: users
+  Columna            Tipo        Descripción
+  -----------------  ----------  -----------------------------------------
+  id                 INTEGER PK  Identificador único
+  username           VARCHAR     Nombre de usuario (único)
+  email              VARCHAR     Correo electrónico (único)
+  hashed_password    VARCHAR     Contraseña hasheada con bcrypt (NULL si OAuth)
+  role               VARCHAR     Rol: "admin" | "profesor" | "estudiante"
+  full_name          VARCHAR     Nombre completo
+  created_at         DATETIME    Fecha de registro
+  level              INTEGER     Nivel actual (calculado del XP)
+  xp                 INTEGER     Puntos de experiencia acumulados
+  streak_days        INTEGER     Días consecutivos de actividad
+  last_login         DATETIME    Último acceso
+  documento_tipo     VARCHAR     Tipo documento: "CC", "TI", etc.
+  documento_numero   VARCHAR     Número de documento (único)
+  google_id          VARCHAR     ID único de cuenta Google (NULL si no OAuth)
+  oauth_provider     VARCHAR     Proveedor OAuth ("google" | NULL)
+
+TABLA: authorized_teachers
+  Columna              Tipo        Descripción
+  -------------------  ----------  -----------------------------------------
+  id                   INTEGER PK  Identificador único
+  email                VARCHAR     Email del profesor autorizado (único)
+  full_name            VARCHAR     Nombre del profesor
+  institution          VARCHAR     Institución de origen
+  authorized_at        DATETIME    Fecha de autorización
+  authorized_by_admin  INTEGER FK  ID del admin que autorizó
+
+TABLA: role_change_logs
+  Columna            Tipo        Descripción
+  -----------------  ----------  -----------------------------------------
+  id                 INTEGER PK  Identificador único
+  user_id            INTEGER FK  Usuario al que se cambió el rol
+  old_role           VARCHAR     Rol anterior
+  new_role           VARCHAR     Nuevo rol
+  changed_by_admin   INTEGER FK  Admin que realizó el cambio
+  changed_at         DATETIME    Fecha del cambio
+  reason             VARCHAR     Motivo del cambio
+
+================================================================================
+  WE SPEAK - DOCUMENTACIÓN TÉCNICA DEL SISTEMA (ACTUALIZADO v2.0)
+  Versión: 2.0  |  Fecha: 15 Abril 2026  |  Autor: Equipo de Desarrollo
+================================================================================
+
+CAMBIOS RECIENTES (v2.0)
+───────────────────────
+✅ Se agregaron 18 Lecciones estructuradas en 3 niveles
+✅ Se agregaron 6 Quizzes con 26 preguntas
+✅ Se implementó sistema de niveles (PRINCIPIANTE, INTERMEDIO, AVANZADO)
+✅ Se actualizó tabla Lesson con campo 'level' en lugar de 'difficulty'
+✅ Se agregaron 3 nuevos endpoints API
+✅ Se actualizó interfaz mobile con filtrado por nivel
+✅ Se configuró Python 3.11 para compatibilidad óptima
+
+TABLA: lessons (ACTUALIZADA)
+  Cambios:
+  - Campo 'difficulty' (string) → 'level' (enum: PRINCIPIANTE, INTERMEDIO, AVANZADO)
+  - Nuevo campo 'module' (string) para asociar módulos de contenido
+
+  Columna     Tipo        Descripción
+  ----------  ----------  -----------------------------------------
+  id          INTEGER PK  Identificador único
+  title       VARCHAR     Título de la lección
+  content     TEXT        Contenido de la lección
+  audio_url   VARCHAR     URL del audio (opcional)
+  category    VARCHAR     Categoría (ej: "Grammar", "vocabulary")
+  level       ENUM        PRINCIPIANTE | INTERMEDIO | AVANZADO (nuevo)
+  module      VARCHAR     Módulo: "Inglés Técnico...", "Comunicación..." (nuevo)
+  order       INTEGER     Orden de aparición
+  created_at  DATETIME    Fecha de creación
+
+TABLA: quizzes
+  Columna    Tipo        Descripción
+  ---------  ----------  -----------------------------------------
+  id         INTEGER PK  Identificador único
+  lesson_id  INTEGER FK  Lección asociada
+  title      VARCHAR     Título del quiz
+
+TABLA: quiz_questions
+  Columna         Tipo        Descripción
+  --------------  ----------  -----------------------------------------
+  id              INTEGER PK  Identificador único
+  quiz_id         INTEGER FK  Quiz al que pertenece
+  question_type   VARCHAR     "multiple_choice" | "fill_in_blank"
+  question        TEXT        Texto de la pregunta
+  option_a/b/c/d  VARCHAR     Opciones (solo multiple_choice)
+  correct_answer  VARCHAR     Respuesta correcta
+  points          INTEGER     Puntos que otorga (por defecto 10)
+
+TABLA: quiz_attempts
+  Columna          Tipo        Descripción
+  ---------------  ----------  -----------------------------------------
+  id               INTEGER PK  Identificador único
+  user_id          INTEGER FK  Usuario que respondió
+  quiz_id          INTEGER FK  Quiz respondido
+  score            INTEGER     Puntaje obtenido
+  total_questions  INTEGER     Total de preguntas
+  completed_at     DATETIME    Fecha de intento
+
+TABLA: achievements
+  Columna      Tipo        Descripción
+  -----------  ----------  -----------------------------------------
+  id           INTEGER PK  Identificador único
+  name         VARCHAR     Nombre del logro
+  description  TEXT        Descripción
+  icon         VARCHAR     Emoji/ícono
+  xp_reward    INTEGER     XP que otorga al desbloquearse
+
+TABLA: user_achievements
+  Columna         Tipo        Descripción
+  --------------  ----------  -----------------------------------------
+  id              INTEGER PK  Identificador único
+  user_id         INTEGER FK  Usuario que obtuvo el logro
+  achievement_id  INTEGER FK  Logro obtenido
+  earned_at       DATETIME    Fecha en que se obtuvo
+
+TABLA: lesson_progress
+  Columna      Tipo        Descripción
+  -----------  ----------  -----------------------------------------
+  id           INTEGER PK  Identificador único
+  user_id      INTEGER FK  Usuario
+  lesson_id    INTEGER FK  Lección
+  completed    BOOLEAN     Si fue completada
+  completed_at DATETIME    Fecha de completación
+  time_spent   INTEGER     Tiempo invertido (segundos)
+
+================================================================================
+6. MÓDULO DE AUTENTICACIÓN
+================================================================================
+
+El sistema implementa dos mecanismos de autenticación complementarios:
+
+  A) AUTENTICACIÓN CLÁSICA (usuario + contraseña)
+  ─────────────────────────────────────────────────
+  1. El usuario envía: { identifier, password }
+     - identifier puede ser: nombre de usuario O número de documento
+  2. El backend busca el usuario (por documento si es numérico, por username si no)
+  3. Verifica la contraseña con bcrypt.checkpw()
+  4. Si es válida, genera un token JWT firmado con SECRET_KEY (HS256)
+  5. El token tiene expiración configurada en ACCESS_TOKEN_EXPIRE_MINUTES (30 min)
+  6. El frontend/móvil guarda el token y lo envía en cada petición
+
+  Estructura del JWT:
+    {
+      "sub": "USER_ID",   ← ID del usuario como string
+      "exp": TIMESTAMP    ← Expiración Unix timestamp
+    }
+
+  B) AUTENTICACIÓN GOOGLE OAUTH 2.0 (Desktop)
+  ─────────────────────────────────────────────
+  Tipo de cliente: Desktop Application (OAuth 2.0 escritorio)
+  Redirect URI:    http://localhost:8000/auth/google/callback
+
+  Flujo completo:
+    1. Frontend llama GET /auth/google/login
+    2. Backend genera estado CSRF aleatorio (secrets.token_urlsafe)
+    3. Backend devuelve authorization_url de Google
+    4. Frontend redirige al usuario a esa URL (accounts.google.com)
+    5. El usuario inicia sesión y da permisos en Google
+    6. Google redirige a: http://localhost:8000/auth/google/callback?code=X&state=Y
+    7. Backend valida el state (CSRF) y hace POST a https://oauth2.googleapis.com/token
+    8. Obtiene access_token y consulta https://www.googleapis.com/oauth2/v2/userinfo
+    9. Busca o crea el usuario en la BD según el google_id / email
+    10. Genera JWT propio del sistema
+    11. Redirige al frontend: http://localhost:5173/?token=JWT&user=datos
+
+  Asignación de rol en Google OAuth (nuevos usuarios):
+    - Email = alnaranjo54@soy.sena.edu.co → admin
+    - Email en tabla authorized_teachers   → profesor
+    - Cualquier otro email                 → estudiante
+
+================================================================================
+7. SISTEMA DE ROLES Y PERMISOS
+================================================================================
+
+  ROL: admin
+  ----------
+  - Acceso total al sistema
+  - Puede autorizar profesores (tabla authorized_teachers)
+  - Puede cambiar el rol de cualquier usuario
+  - Todos los cambios de rol quedan registrados en role_change_logs
+  - Endpoint exclusivo: /admin/*
+
+  ROL: profesor
+  -------------
+  - Acceso a dashboard de profesor (web)
+  - Puede supervisar el progreso de estudiantes
+  - Obtenido de 3 formas:
+    a) Admin lo asigna manualmente (POST /admin/users/{id}/role)
+    b) Email preautorizado inicia sesión con Google
+    c) Registro manual con role="profesor" en /register
+
+  ROL: estudiante
+  ---------------
+  - Acceso a lecciones, quizzes, chatbot y perfil
+  - Rol por defecto para nuevos usuarios
+  - No puede registrarse como admin (bloqueado en backend)
+
+================================================================================
+8. MÓDULO DE GAMIFICACIÓN
+================================================================================
+
+  Sistema de XP y Niveles:
+  ─────────────────────────
+  - Completar una lección : +20 XP
+  - Responder un quiz     : +score/2 XP (la mitad del puntaje)
+  - Quiz perfecto (100%)  : +100 XP adicionales
+  - Registro en la app    : +50 XP (logro "Primeros Pasos")
+  - Fórmula de nivel      : nivel = (XP // 100) + 1
+
+  Sistema de Rachas:
+  ──────────────────
+  - Si el usuario inicia sesión hoy y su último login fue hace más de 1 día:
+    streak_days += 1
+  - Si no hay actividad diaria, la racha no aumenta
+
+  Logros Predefinidos:
+  ────────────────────
+  Nombre          Ícono  Condición               XP
+  ──────────────  ─────  ──────────────────────  ────
+  Primeros Pasos    🎉   Registrarse en la app    50
+  Quiz Perfecto     🏆   100% en un quiz         100
+  Principiante      📚   Completar 5 lecciones    75
+  Dedicado          🔥   7 días de racha         100
+  Experto           ⭐   Alcanzar el nivel 10    200
+
+================================================================================
+9. MÓDULO DE CHATBOT IA
+================================================================================
+
+  Tecnología: LangChain + OpenAI GPT
+  Endpoint:   POST /chat
+
+  Parámetros de entrada:
+    { "user_id": INT, "message": "STRING" }
+
+  El chatbot:
+    - Mantiene un historial de conversación por usuario (user_id)
+    - Está especializado en enseñanza de inglés
+    - Requiere una API Key válida de OpenAI en el .env
+    - Costo: varía según uso de la API de OpenAI
+
+  Configuración: chatbot.py maneja la inicialización de LangChain
+    - La API key se lee desde OPENAI_API_KEY en .env
+
+================================================================================
+10. FLUJO DE DATOS PRINCIPAL
+================================================================================
+
+  REGISTRO DE NUEVO USUARIO
+  ──────────────────────────
+  Cliente → POST /register → Validar unicidad → Hash password (bcrypt)
+  → Insertar en users → Asignar logro "Primeros Pasos" → +50 XP → JWT → Respuesta
+
+  LOGIN CLÁSICO
+  ─────────────
+  Cliente → POST /login → Buscar usuario (username/documento)
+  → Verificar bcrypt → Actualizar last_login / streak → JWT → Respuesta
+
+  LOGIN GOOGLE
+  ─────────────
+  Frontend → GET /auth/google/login → URL de Google
+  → Usuario en Google → callback → POST token Google
+  → GET userinfo Google → Buscar/crear user en BD → JWT → Redirect a frontend
+
+  COMPLETAR LECCIÓN
+  ─────────────────
+  POST /lessons/{id}/complete → Verificar no duplicado → Insertar progress
+  → +20 XP → Recalcular nivel → Respuesta
+
+================================================================================
+11. VARIABLES DE ENTORNO (.env)
+================================================================================
+
+  Archivo: backend/.env
+  ─────────────────────
+
+  Variable                  Valor por defecto     Descripción
+  ────────────────────────  ────────────────────  ─────────────────────────────
+  OPENAI_API_KEY            (requerido)           API Key de OpenAI para chatbot
+  SECRET_KEY                "secret"              Clave para firmar JWT (cambiar en prod)
+  ALGORITHM                 "HS256"               Algoritmo de firma JWT
+  ACCESS_TOKEN_EXPIRE_MINS  30                    Minutos de expiración del JWT
+  DATABASE_URL              sqlite:///./app.db    Cadena de conexión a la BD
+  GOOGLE_CLIENT_ID          (requerido)           ID cliente OAuth Google
+  GOOGLE_CLIENT_SECRET      (requerido)           Secreto cliente OAuth Google
+  GOOGLE_REDIRECT_URI       http://localhost:8000/auth/google/callback
+  FRONTEND_URL              http://localhost:5173 URL del frontend React
+  SSL_KEYFILE               (opcional)            Ruta al archivo de clave SSL
+  SSL_CERTFILE              (opcional)            Ruta al certificado SSL
+
+  IMPORTANTE: El archivo .env NUNCA debe subirse al repositorio Git.
+              Agregar "backend/.env" al .gitignore.
+
+================================================================================
+12. SEGURIDAD
+================================================================================
+
+  Medidas implementadas:
+  ──────────────────────
+  1. Contraseñas: Hasheadas con bcrypt (salt aleatorio, no reversible)
+  2. JWT: Firmados con HMAC-SHA256, expiración configurable
+  3. CORS: Habilitado para desarrollo (cambiar allow_origins en producción)
+  4. OAuth CSRF: Estado aleatorio generado por secrets.token_urlsafe()
+  5. Roles: Verificados en cada endpoint administrativo via JWT
+  6. SQL Injection: Prevenido por SQLAlchemy ORM (queries parametrizadas)
+  7. Admin: No se puede registrar un usuario como admin desde el endpoint /register
+
+  Pendiente para producción:
+  ──────────────────────────
+  - Cambiar SECRET_KEY a un valor seguro aleatorio (mínimo 32 caracteres)
+  - Restringir allow_origins en CORS a dominios específicos
+  - Usar HTTPS (configurar SSL_KEYFILE y SSL_CERTFILE)
+  - Migrar de SQLite a PostgreSQL para uso concurrente
+  - Implementar rate limiting en endpoints de login
+
+================================================================================
+  FIN DE DOCUMENTACIÓN TÉCNICA
+================================================================================

@@ -1,0 +1,399 @@
+================================================================================
+  WE SPEAK - ESTADO ACTUAL DEL PROYECTO
+  Fecha de Actualización: 15 de Abril de 2026
+  Versión: 2.0 (Actualizada con Módulos de Aprendizaje y Quizzes)
+================================================================================
+
+RESUMEN EJECUTIVO
+─────────────────
+WE SPEAK es una plataforma educativa interactiva para enseñanza del idioma
+inglés en contextos técnicos y profesionales. El sistema ha sido completamente
+actualizado con:
+
+✅ 18 Lecciones distribuidas en 3 niveles de dificultad
+✅ 6 Quizzes/Evaluaciones con 26 preguntas
+✅ 3 Nuevos Endpoints API
+✅ Interfaz Mobile actualizada con filtrado por nivel
+✅ Entornos virtuales configurados correctamente (Python 3.11)
+✅ Base de datos con estrutura completa
+✅ Documentación actualizada
+
+================================================================================
+1. ESTRUCTURA DE CONTENIDO EDUCATIVO
+================================================================================
+
+LECCIONES: 18 Total (Antes: vacío)
+────────────────────────────────────
+
+NIVEL: PRINCIPIANTE (6 lecciones)
+  Módulo 1: Inglés Técnico y de Especialidad
+    1. Vocabulario Técnico Básico
+    2. Frases Comunes en IT
+    3. Pronunciación Técnica
+
+  Módulo 2: Actividad Práctica
+    4. Ejercicios de Conversación Básica
+    5. Listening Comprehension - Nivel 1
+    6. Escritura de Emails Técnicos Simples
+
+NIVEL: INTERMEDIO (6 lecciones)
+  Módulo 1: Comunicación Profesional
+    7. Reuniones Profesionales Efectivas
+    8. Presentaciones Técnicas
+    9. Negociación Básica en Inglés
+
+  Módulo 2: Inglés para TI/Soporte Técnico
+    10. Vocabulario Avanzado de IT
+    11. Troubleshooting y Soporte Remoto
+    12. Lectura y Escritura de Documentación Técnica
+
+NIVEL: AVANZADO (6 lecciones)
+  Módulo 1: Habilidades Interpersonales
+    13. Liderazgo en Equipos Técnicos
+    14. Negociación Avanzada
+    15. Feedback y Desarrollo Profesional
+
+  Módulo 2: Presentaciones y Reuniones
+    16. Presentaciones Públicas Avanzadas
+    17. Facilitación de Reuniones Ejecutivas
+    18. Comunicación en Crisis
+
+────────────────────────────────────────────────────────────────────────────
+
+QUIZZES/EVALUACIONES: 6 Total con 26 Preguntas (Antes: vacío)
+──────────────────────────────────────────────────────────────
+
+1. Quiz 1: Vocabulario Técnico Básico
+   - Nivel: Principiante
+   - Preguntas: 4 (Multiple choice + Fill blank)
+   - Conectado a: Lección 1
+
+2. Quiz 2: Frases Técnicas en English
+   - Nivel: Principiante
+   - Preguntas: 4 (Multiple choice + Fill blank)
+   - Conectado a: Lección 2
+
+3. Evaluación 1: Principiante - Parte 1
+   - Nivel: Principiante
+   - Preguntas: 4 (Multiple choice + Fill blank)
+   - Conectado a: Lección 3
+
+4. Quiz 3: Comunicación Profesional
+   - Nivel: Intermedio
+   - Preguntas: 4 (Multiple choice + Fill blank)
+   - Conectado a: Lección 7
+
+5. Quiz 4: Inglés para IT/Soporte
+   - Nivel: Intermedio
+   - Preguntas: 4 (Multiple choice + Fill blank)
+   - Conectado a: Lección 10
+
+6. EXAMEN FINAL: Evaluación Completa
+   - Nivel: Avanzado
+   - Preguntas: 6 (Multiple choice + Fill blank)
+   - Conectado a: Lección 18
+
+================================================================================
+2. CAMBIOS EN LA API (Nuevos Endpoints)
+================================================================================
+
+ENDPOINTS NUEVOS (Agregados en última actualización)
+──────────────────────────────────────────────────────
+
+GET /levels
+───────────
+  Descripción: Obtiene todos los niveles de aprendizaje disponibles
+  Autenticación: No requerida
+  Respuesta:
+    {
+      "levels": [
+        { "name": "principiante", "display_name": "Principiante" },
+        { "name": "intermedio", "display_name": "Intermedio" },
+        { "name": "avanzado", "display_name": "Avanzado" }
+      ]
+    }
+  Códigos: 200 OK
+
+────────────────────────────────────────────────────────────────────────────
+
+GET /lessons?level=PRINCIPIANTE
+───────────────────────────────
+  Descripción: Obtiene lecciones filtradas por nivel
+  Parámetros:
+    - level: "PRINCIPIANTE", "INTERMEDIO", o "AVANZADO" (opcional)
+  Autenticación: No requerida
+  Respuesta: Array de lecciones con estructura:
+    [
+      {
+        "id": 1,
+        "title": "Vocabulario Técnico Básico",
+        "content": "...",
+        "audio_url": "...",
+        "category": "vocabulary",
+        "level": "principiante",
+        "module": "Inglés Técnico y de Especialidad",
+        "order": 1,
+        "created_at": "2026-04-15T..."
+      },
+      ...
+    ]
+  Códigos: 200 OK | 400 Bad Request (invalid level)
+
+────────────────────────────────────────────────────────────────────────────
+
+POST /lessons/{lesson_id}/complete
+──────────────────────────────────
+  Descripción: Marca una lección como completada y otorga XP
+  Parámetros:
+    - lesson_id (path): ID de la lección
+    - user_id (query): ID del usuario
+  Autenticación: No requerida (se valida user_id)
+  Cuerpo: vacío
+  Respuesta:
+    {
+      "message": "Lesson completed successfully",
+      "user_id": 2,
+      "lesson_id": 1,
+      "new_xp": 110,      # XP anterior + 10
+      "new_level": 1      # level = (xp // 100) + 1
+    }
+  Códigos: 200 OK | 404 Not Found (lesson or user not found)
+
+================================================================================
+3. CAMBIOS EN LA BASE DE DATOS
+================================================================================
+
+TABLA: lessons
+──────────────
+  Cambios:
+  - Columna antigua: "difficulty" (string, default="beginner")
+  - Nueva columna: "level" (enum: PRINCIPIANTE, INTERMEDIO, AVANZADO)
+  - Nueva columna: "module" (string) - Nombre del módulo dentro del nivel
+
+  Estructura actual:
+    id (Integer, PK)
+    title (String)
+    content (Text)
+    audio_url (String)
+    category (String)
+    level (Enum) ← NUEVO
+    module (String) ← NUEVO
+    order (Integer)
+    created_at (DateTime)
+
+  Ejemplo de registro:
+    {
+      id: 1,
+      title: "Vocabulario Técnico Básico",
+      level: "PRINCIPIANTE",
+      module: "Inglés Técnico y de Especialidad",
+      order: 1
+    }
+
+TABLA: quiz_questions
+─────────────────────
+  Estado: Se crearon 6 quizzes con 26 preguntas
+  Tipos de preguntas:
+    - multiple_choice (18 preguntas)
+    - fill_in_blank (8 preguntas)
+
+================================================================================
+4. CAMBIOS EN LA INTERFAZ MOBILE
+================================================================================
+
+PANTALLA: LessonsScreen (Actualizada)
+──────────────────────────────────────
+  Cambios:
+  ✅ Agregados botones de filtrado por nivel:
+     - "Principiante" | "Intermedio" | "Avanzado"
+  ✅ Las lecciones se filtran dinámicamente al presionar los botones
+  ✅ Se muestra el módulo en lugar de solo categoría
+  ✅ Color destacado del botón activo (verde = seleccionado)
+
+  Flujo de usuario:
+    1. Usuario abre tab "Lecciones"
+    2. Ve botones de 3 niveles en la parte superior
+    3. Selecciona un nivel (default: Principiante)
+    4. Ve solo las lecciones de ese nivel
+    5. Toca una lección para ver detalles
+    6. Al completarla, obtiene XP
+
+PANTALLA: LessonDetailScreen (Actualizada)
+──────────────────────────────────────────
+  Cambios:
+  ✅ Botón "Completar lección" ahora llama al endpoint correcto
+  ✅ Muestra XP ganada y nuevo nivel
+  ✅ Actualiza app.current_user con nuevos datos
+
+================================================================================
+5. ENTORNOS VIRTUALES Y CONFIGURACIÓN
+================================================================================
+
+BACKEND (Python 3.11)
+─────────────────────
+  Ubicación: backend/venv_311/
+  Python: 3.11.9
+  Librerías instaladas: ✅ Todas desde requirements.txt
+  Estado: ✅ FUNCIONAL
+
+  Dependencias principales:
+    - FastAPI 0.135.3
+    - Uvicorn 0.44.0
+    - SQLAlchemy 2.0.49
+    - Pydantic 2.13.1
+    - LangChain 1.2.15
+    - LangChain-OpenAI 1.1.13
+    - python-dotenv
+    - Authlib 1.6.10
+
+MOBILE (Python 3.11)
+────────────────────
+  Ubicación: mobile/venv/
+  Python: 3.11.9
+  Kivy: 2.3.1
+  Estado: ✅ FUNCIONAL
+
+  Dependencias:
+    - kivy[base] 2.3.1
+    - requests 2.32.5
+
+BASE DE DATOS
+─────────────
+  Archivo: app.db (en la raíz del proyecto)
+  Motor: SQLite
+  Estado: ✅ Creada con estructura completa
+  Contenido:
+    - 18 lecciones
+    - 6 quizzes
+    - 26 preguntas de quiz
+    - 1 usuario de prueba (juanfza97)
+    - Estructura de logros
+
+================================================================================
+6. SCRIPTS DE UTILIDAD (Nuevos)
+================================================================================
+
+create_lessons_seed.py
+───────────────────────
+  Propósito: Crear 18 lecciones en la BD
+  Ubicación: backend/
+  Ejecución: ./venv_311/Scripts/python.exe create_lessons_seed.py
+  Resultado: Crea/recrea todas las lecciones
+
+create_quizzes_seed.py
+──────────────────────
+  Propósito: Crear 6 quizzes con 26 preguntas
+  Ubicación: backend/
+  Ejecución: ./venv_311/Scripts/python.exe create_quizzes_seed.py
+  Resultado: Crea/recrea todos los quizzes
+
+setup_environment.bat
+─────────────────────
+  Propósito: Automatizar setup del proyecto
+  Ubicación: Raíz del proyecto
+  Ejecución: setup_environment.bat
+  Realiza:
+    - Crea venv_311 si no existe
+    - Instala dependencias backend
+    - Verifica mobile
+    - Crea BD con seed data
+    - Muestra instrucciones
+
+================================================================================
+7. DOCUMENTACIÓN (Actualizada/Nueva)
+================================================================================
+
+Archivos de documentación disponibles:
+  ✅ SETUP_GUIDE.md          - Guía de instalación y primeros pasos
+  ✅ QUIZZES_GUIDE.md        - Documentación completa de quizzes
+  ✅ documentacion.txt       - Documentación técnica general
+  ✅ api_referencia.txt      - Referencia de endpoints (ACTUALIZAR)
+  ✅ instalacion.txt         - Guía de instalación (ACTUALIZAR)
+  ✅ diagrama_bd.txt         - Diagrama de base de datos
+  ✅ manualdeuso.txt         - Manual de uso para usuarios finales
+  ✅ ESTADO_ACTUAL.txt       - Este archivo
+
+================================================================================
+8. CREDENCIALES DE PRUEBA
+================================================================================
+
+Usuario créado automáticamente:
+  Username: juanfza97
+  Contraseña: 12345678
+  Email: juanfza97@example.com
+  Rol: estudiante
+  ID: 2
+
+Para crear más usuarios, usa el endpoint POST /register
+
+================================================================================
+9. CHECKLIST DE ESTADO
+================================================================================
+
+INSTALACIÓN Y CONFIGURACIÓN
+  ✅ Backend con Python 3.11 instalado
+  ✅ Mobile con Kivy 2.3.1 funcionando
+  ✅ Base de datos creada (app.db)
+  ✅ Variables de entorno (.env) configuradas
+  ✅ Google OAuth configurado (en .env)
+
+CONTENIDO EDUCATIVO
+  ✅ 18 Lecciones creadas
+  ✅ 6 Quizzes con 26 preguntas
+  ✅ Todos los niveles poblados (Principiante, Intermedio, Avanzado)
+  ✅ Módulos organizados correctamente
+
+API Y ENDPOINTS
+  ✅ Endpoint GET /levels
+  ✅ Endpoint GET /lessons (con filtrado)
+  ✅ Endpoint POST /lessons/{id}/complete
+  ✅ Endpoints existentes funcionan
+  ✅ Documentación en /docs disponible
+
+INTERFAZ MOBILE
+  ✅ Pantalla de lecciones con filtrado por nivel
+  ✅ Botones funcionales para cambiar nivel
+  ✅ Conversión de "difficulty" a "level"
+  ✅ Módulos mostrados correctamente
+  ✅ Marca de lección completa funciona
+
+DOCUMENTACIÓN
+  ✅ SETUP_GUIDE.md creado
+  ✅ QUIZZES_GUIDE.md creado
+  ✅ Estado actual documentado
+  ⚠️ api_referencia.txt necesita actualización
+  ⚠️ instalacion.txt necesita actualización
+
+================================================================================
+10. PRÓXIMOS PASOS RECOMENDADOS
+================================================================================
+
+CORTO PLAZO (Semana 1)
+  1. Agregar audio a las lecciones
+  2. Crear dashboard de admin para gestión de contenido
+  3. Implementar sistema de búsqueda
+  4. Agregar más lecciones específicas por modulo
+
+MEDIANO PLAZO (Mes 1)
+  1. Crear competencia social (leaderboard)
+  2. Implementar sistema de notificaciones
+  3. Agregar análisis de progreso del usuario
+  4. Crear mobile app (.apk) con Buildozer
+
+LARGO PLAZO (Mes 3+)
+  1. Implementar machine learning para recomendaciones
+  2. Soporte multi-idioma
+  3. Sincronización entre plataformas (móvil + web)
+  4. Sistema de certificación
+
+================================================================================
+11. CONTACTO Y SOPORTE
+================================================================================
+
+Para preguntas o problemas:
+  - Localiza los documentos en la carpeta /documentacion/
+  - Revisa SETUP_GUIDE.md para instalación
+  - Revisa QUIZZES_GUIDE.md para información de evaluaciones
+  - Ejecuta setup_environment.bat para configuración automática
+
+================================================================================

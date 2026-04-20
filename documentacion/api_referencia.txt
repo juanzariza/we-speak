@@ -1,0 +1,416 @@
+================================================================================
+  WE SPEAK - REFERENCIA COMPLETA DE LA API REST
+  Base URL: http://localhost:8000
+  Versión: 1.0  |  Fecha: Abril 2026
+================================================================================
+
+CONVENCIONES
+─────────────
+  - Todos los cuerpos de solicitud y respuesta son JSON
+  - Content-Type: application/json
+  - Autenticación: token JWT pasado como query param ?token=
+  - Códigos de estado HTTP estándar (200, 201, 400, 401, 403, 404, 500)
+  - La documentación interactiva está en: http://localhost:8000/docs
+
+================================================================================
+ENDPOINTS PÚBLICOS (sin autenticación)
+================================================================================
+
+GET /
+─────
+Descripción : Estado del servidor
+Respuesta   :
+  { "status": "running", "message": "WE SPEAK API activa" }
+
+─────────────────────────────────────────────────────────────────────────────
+
+POST /register
+──────────────
+Descripción : Registrar un nuevo usuario
+Cuerpo      :
+  {
+    "username"        : "string (requerido)",
+    "email"           : "string (requerido)",
+    "password"        : "string (requerido)",
+    "full_name"       : "string (requerido)",
+    "role"            : "estudiante | profesor  (default: estudiante)",
+    "documento_tipo"  : "CC | TI | CE | ...    (default: CC)",
+    "documento_numero": "string"
+  }
+Restricciones:
+  - username y email deben ser únicos
+  - documento_numero debe ser único si se proporciona
+  - role = "admin" devuelve error 403
+Respuesta 200:
+  {
+    "message"     : "Usuario registrado exitosamente",
+    "user"        : { "id", "username", "email", "full_name", "role" },
+    "access_token": "JWT string",
+    "token_type"  : "bearer"
+  }
+Errores:
+  400 → Usuario o email ya registrado
+  400 → Número de documento ya registrado
+  403 → No puedes registrarte como Administrador
+
+─────────────────────────────────────────────────────────────────────────────
+
+POST /login
+───────────
+Descripción : Iniciar sesión con usuario/documento y contraseña
+Cuerpo      :
+  {
+    "identifier": "username o numero_de_documento",
+    "password"  : "string"
+  }
+Nota        : Si identifier es numérico, busca por documento_numero.
+              Si no es numérico, busca por username.
+Respuesta 200:
+  {
+    "message"     : "Login exitoso",
+    "user"        : {
+      "id", "username", "email", "full_name",
+      "level", "xp", "streak_days", "role"
+    },
+    "access_token": "JWT string",
+    "token_type"  : "bearer"
+  }
+Errores:
+  401 → Credenciales incorrectas
+
+─────────────────────────────────────────────────────────────────────────────
+
+GET /auth/google/login
+──────────────────────
+Descripción : Obtiene la URL de autorización de Google OAuth
+Respuesta 200:
+  { "authorization_url": "https://accounts.google.com/o/oauth2/v2/auth?..." }
+Nota        : El cliente debe redirigir al usuario a esa URL.
+Errores:
+  500 → Google OAuth no configurado en el servidor
+
+─────────────────────────────────────────────────────────────────────────────
+
+GET /auth/google/callback
+─────────────────────────
+Descripción : Callback de Google tras autorización. Maneja el flujo completo
+              y redirige al frontend con el token JWT.
+Parámetros  : ?code=AUTH_CODE&state=CSRF_STATE
+              (Google los añade automáticamente, no llamar manualmente)
+Redirige a  : {FRONTEND_URL}/?token=JWT&user=USER_JSON_ENCODED
+Error       : {FRONTEND_URL}/?error=CODIGO_ERROR
+
+─────────────────────────────────────────────────────────────────────────────
+
+POST /recover/username
+──────────────────────
+Descripción : Recuperar nombre de usuario por email
+Cuerpo      :
+  { "email": "string" }
+Respuesta 200:
+  { "message": "Usuario recuperado", "username": "string" }
+Errores:
+  404 → Email no registrado
+
+─────────────────────────────────────────────────────────────────────────────
+
+POST /recover/password
+──────────────────────
+Descripción : Actualizar contraseña conociendo email y username
+Cuerpo      :
+  { "email": "string", "username": "string", "new_password": "string" }
+Respuesta 200:
+  { "message": "Contraseña actualizada exitosamente" }
+Errores:
+  404 → Email o usuario no coinciden
+
+─────────────────────────────────────────────────────────────────────────────
+
+POST /recover/password/email
+────────────────────────────
+Descripción : Actualizar contraseña solo con email (sin verificar username)
+Cuerpo      :
+  { "email": "string", "new_password": "string" }
+Respuesta 200:
+  { "message": "Contraseña actualizada exitosamente" }
+Errores:
+  404 → Email no registrado
+
+─────────────────────────────────────────────────────────────────────────────
+
+GET /lessons
+────────────
+Descripción : Listar todas las lecciones (ordenadas por campo order)
+Respuesta 200 (array):
+  [
+    {
+      "id": 1,
+      "title": "Introduction to English",
+      "category": "Basics",
+      "difficulty": "beginner",
+      "content": "texto de la lección",
+      "audio_url": null
+    },
+    ...
+  ]
+
+─────────────────────────────────────────────────────────────────────────────
+
+GET /lessons/{lesson_id}
+────────────────────────
+Descripción : Obtener una lección específica
+Respuesta 200:
+  { "id", "title", "content", "audio_url", "category", "difficulty" }
+Errores:
+  404 → Lección no encontrada
+
+─────────────────────────────────────────────────────────────────────────────
+
+POST /lessons/{lesson_id}/complete?user_id={user_id}
+─────────────────────────────────────────────────────
+Descripción : Marcar una lección como completada y otorgar XP
+Parámetros  : lesson_id (path), user_id (query)
+Respuesta 200:
+  { "status": "Leccion completada", "xp_gained": 20 }
+Nota        : Si ya fue completada antes, solo actualiza la fecha.
+              El XP solo se otorga la primera vez.
+Errores:
+  404 → Usuario o lección no encontrados
+
+─────────────────────────────────────────────────────────────────────────────
+
+GET /quizzes
+────────────
+Descripción : Listar todos los quizzes
+Respuesta 200 (array):
+  [
+    { "id": 1, "title": "Quiz: Introduction", "lesson_id": 1, "questions_count": 2 },
+    ...
+  ]
+
+─────────────────────────────────────────────────────────────────────────────
+
+GET /quizzes/{quiz_id}
+──────────────────────
+Descripción : Obtener un quiz con sus preguntas (sin respuestas correctas)
+Respuesta 200:
+  {
+    "id": 1,
+    "title": "Quiz: Introduction to English",
+    "questions": [
+      {
+        "id": 1,
+        "question": "How do you say 'Hola' in English?",
+        "question_type": "multiple_choice",
+        "options": { "a": "Goodbye", "b": "Please", "c": "Hello", "d": "Thanks" }
+      },
+      {
+        "id": 2,
+        "question": "Complete the greeting: Good _______ (Manana)",
+        "question_type": "fill_in_blank",
+        "options": { "a": null, "b": null, "c": null, "d": null }
+      }
+    ]
+  }
+Errores:
+  404 → Quiz no encontrado
+
+─────────────────────────────────────────────────────────────────────────────
+
+POST /quizzes/submit
+────────────────────
+Descripción : Enviar respuestas de un quiz y obtener puntuación
+Cuerpo      :
+  {
+    "quiz_id": 1,
+    "user_id": 5,
+    "answers": [
+      { "question_id": 1, "answer": "c" },
+      { "question_id": 2, "answer": "morning" }
+    ]
+  }
+Nota        : Las respuestas se comparan en minúsculas.
+              Para multiple_choice enviar "a", "b", "c" o "d".
+              Para fill_in_blank enviar la palabra exacta.
+Respuesta 200:
+  {
+    "score"     : 20,
+    "total"     : 20,
+    "percentage": 100.0,
+    "xp_gained" : 10
+  }
+Errores:
+  404 → Usuario o quiz no encontrados
+
+─────────────────────────────────────────────────────────────────────────────
+
+POST /chat
+──────────
+Descripción : Enviar un mensaje al chatbot IA
+Cuerpo      :
+  { "user_id": 5, "message": "How do I use present simple?" }
+Respuesta 200:
+  { "response": "texto de respuesta del chatbot" }
+Nota        : Requiere OPENAI_API_KEY válido en .env.
+              El historial se mantiene por sesión del servidor.
+Errores:
+  404 → Usuario no encontrado
+
+─────────────────────────────────────────────────────────────────────────────
+
+GET /users/{user_id}
+────────────────────
+Descripción : Perfil completo de un usuario con logros
+Respuesta 200:
+  {
+    "id"                : 5,
+    "username"          : "juanito",
+    "email"             : "juanito@mail.com",
+    "full_name"         : "Juan Pérez",
+    "level"             : 3,
+    "xp"                : 270,
+    "streak_days"       : 5,
+    "role"              : "estudiante",
+    "lessons_completed" : 2,
+    "achievements"      : [
+      { "name": "Primeros Pasos", "description": "...", "icon": "🎉", "earned_at": "..." }
+    ]
+  }
+Errores:
+  404 → Usuario no encontrado
+
+─────────────────────────────────────────────────────────────────────────────
+
+GET /achievements
+─────────────────
+Descripción : Listar todos los logros disponibles en el sistema
+Respuesta 200 (array):
+  [
+    { "id": 1, "name": "Primeros Pasos", "description": "...", "icon": "🎉", "xp_reward": 50 },
+    ...
+  ]
+
+─────────────────────────────────────────────────────────────────────────────
+
+GET /users/{user_id}/achievements
+──────────────────────────────────
+Descripción : Logros obtenidos por un usuario específico
+Respuesta 200 (array):
+  [
+    { "name": "Quiz Perfecto", "description": "...", "icon": "🏆", "earned_at": "2026-04-09T..." }
+  ]
+Errores:
+  404 → Usuario no encontrado
+
+================================================================================
+ENDPOINTS AUTENTICADOS - USUARIO ACTUAL
+================================================================================
+
+GET /me?token={JWT}
+───────────────────
+Descripción : Información del usuario autenticado
+Respuesta 200:
+  {
+    "id", "username", "email", "full_name",
+    "role", "level", "xp", "streak_days",
+    "oauth_provider"
+  }
+Errores:
+  401 → Token requerido o inválido
+  404 → Usuario no encontrado
+
+================================================================================
+ENDPOINTS ADMINISTRATIVOS (solo rol "admin")
+================================================================================
+
+POST /admin/authorize-teacher?token={JWT}
+─────────────────────────────────────────
+Descripción : Agregar un email a la lista de profesores autorizados.
+              Ese email al iniciar sesión con Google obtendrá rol "profesor".
+Cuerpo      :
+  {
+    "email"      : "profesor@gmail.com",
+    "full_name"  : "María López",
+    "institution": "Universidad del Valle"
+  }
+Respuesta 200:
+  { "message": "Profesor autorizado exitosamente", "email": "...", "authorized_at": "..." }
+Errores:
+  400 → Este profesor ya está autorizado
+  401 → Token requerido o inválido
+  403 → Solo administradores pueden autorizar profesores
+
+─────────────────────────────────────────────────────────────────────────────
+
+GET /admin/authorized-teachers?token={JWT}
+──────────────────────────────────────────
+Descripción : Lista todos los profesores pre-autorizados
+Respuesta 200:
+  {
+    "total": 2,
+    "teachers": [
+      { "id": 1, "email": "...", "full_name": "...", "institution": "...",
+        "authorized_at": "...", "authorized_by": 1 }
+    ]
+  }
+Errores:
+  401 → Token requerido o inválido
+  403 → Solo administradores
+
+─────────────────────────────────────────────────────────────────────────────
+
+DELETE /admin/authorized-teachers/{teacher_id}?token={JWT}
+───────────────────────────────────────────────────────────
+Descripción : Eliminar un email de la lista de pre-autorizados
+Respuesta 200:
+  { "message": "Autorización eliminada para email@gmail.com", "email": "..." }
+Errores:
+  401 → Token requerido o inválido
+  403 → Solo administradores
+  404 → Profesor autorizado no encontrado
+
+─────────────────────────────────────────────────────────────────────────────
+
+POST /admin/users/{user_id}/role?token={JWT}
+─────────────────────────────────────────────
+Descripción : Cambiar el rol de un usuario (con registro de auditoría)
+Cuerpo      :
+  {
+    "new_role": "profesor",
+    "reason"  : "Asignado como docente del módulo B"
+  }
+Roles válidos: "admin" | "profesor" | "estudiante"
+Respuesta 200:
+  { "message": "Rol actualizado exitosamente", "user_id": 5,
+    "username": "...", "old_role": "estudiante", "new_role": "profesor" }
+Errores:
+  400 → Rol inválido
+  401 → Token requerido o inválido
+  403 → Solo administradores pueden cambiar roles
+  404 → Usuario no encontrado
+
+─────────────────────────────────────────────────────────────────────────────
+
+POST /seed_admin
+────────────────
+Descripción : Restaurar/crear el usuario administrador predeterminado
+Respuesta 200:
+  { "message": "Admin seeded" }
+
+================================================================================
+CÓDIGOS DE ERROR COMUNES
+================================================================================
+
+  Código  Significado
+  ──────  ──────────────────────────────────────────────────────
+  200     Éxito
+  400     Bad Request — datos inválidos o conflicto de datos
+  401     Unauthorized — token faltante, inválido o expirado
+  403     Forbidden — no tienes permisos para esta acción
+  404     Not Found — recurso no encontrado
+  422     Unprocessable Entity — error de validación Pydantic
+  500     Internal Server Error — error no manejado en el servidor
+
+================================================================================
+  FIN DE REFERENCIA API
+================================================================================

@@ -1,0 +1,388 @@
+================================================================================
+  WE SPEAK - MANUAL DE USO
+  Versión: 1.0  |  Fecha: Abril 2026
+  Para: Administradores, Profesores y Estudiantes
+================================================================================
+
+ÍNDICE
+------
+  1. ¿Qué es WE SPEAK?
+  2. Acceso al Sistema (Login)
+  3. Manual del ADMINISTRADOR
+  4. Manual del PROFESOR
+  5. Manual del ESTUDIANTE
+  6. Preguntas Frecuentes (FAQ)
+  7. Solución de Problemas Comunes
+
+================================================================================
+1. ¿QUÉ ES WE SPEAK?
+================================================================================
+
+WE SPEAK es una plataforma educativa para el aprendizaje interactivo del inglés.
+Puedes acceder desde dos lugares:
+
+  - Aplicación Móvil (Kivy): ejecutando mobile/main.py en tu computador
+  - Página Web            : abriendo http://localhost:5173 en tu navegador
+
+Ambas se conectan al mismo servidor backend en http://localhost:8000.
+
+Antes de usar cualquiera de las dos, el backend debe estar encendido.
+Ver: documentacion/instalacion.txt para instrucciones de inicio.
+
+================================================================================
+2. ACCESO AL SISTEMA (LOGIN)
+================================================================================
+
+Hay dos formas de iniciar sesión:
+
+  ┌─────────────────────────────────────────────────────────────────┐
+  │  OPCIÓN A: Usuario y Contraseña (Login Clásico)                 │
+  │                                                                  │
+  │  1. Ingresa tu nombre de usuario O número de documento          │
+  │  2. Ingresa tu contraseña                                        │
+  │  3. Haz clic en "INGRESAR"                                       │
+  │                                                                  │
+  │  En la app móvil solo se acepta número de documento.            │
+  └─────────────────────────────────────────────────────────────────┘
+
+  ┌─────────────────────────────────────────────────────────────────┐
+  │  OPCIÓN B: Ingresar con Google (OAuth 2.0)                      │
+  │  Solo disponible en la página web.                               │
+  │                                                                  │
+  │  1. Haz clic en "INGRESAR CON GOOGLE"                           │
+  │  2. Se abrirá una ventana de Google; elige tu cuenta            │
+  │  3. Acepta los permisos solicitados                              │
+  │  4. El sistema te reconocerá automáticamente y asignará tu rol  │
+  └─────────────────────────────────────────────────────────────────┘
+
+  ¿Olvidaste tu contraseña?
+  ─────────────────────────
+  1. En la pantalla de login, haz clic en "¿Olvidaste tu contraseña?"
+  2. Ingresa tu correo electrónico y nombre de usuario
+  3. Ingresa la nueva contraseña deseada
+  4. Haz clic en "ACTUALIZAR CONTRASEÑA"
+
+  ¿Olvidaste tu nombre de usuario?
+  ─────────────────────────────────
+  Usa el endpoint POST /recover/username con tu email registrado.
+  El sistema devolverá tu nombre de usuario.
+
+================================================================================
+3. MANUAL DEL ADMINISTRADOR
+================================================================================
+
+Cuenta de administrador predeterminada:
+  Usuario   : anaranbl
+  Email     : alnaranjo54@soy.sena.edu.co
+  Contraseña: Colombia123
+  Documento : 1067727914
+
+  ⚠ Cambia estas credenciales en producción.
+
+─────────────────────────────────────────────────────────
+3.1 AUTORIZAR UN PROFESOR (para login con Google)
+─────────────────────────────────────────────────────────
+Para que un profesor pueda iniciar sesión con Google y obtener
+el rol "profesor" automáticamente, debes autorizarlo previamente.
+
+  Método: POST /admin/authorize-teacher?token=TU_JWT
+  Cuerpo (JSON):
+    {
+      "email": "correo.del.profesor@gmail.com",
+      "full_name": "Nombre del Profesor",
+      "institution": "Universidad X"
+    }
+
+  Usando Swagger UI (http://localhost:8000/docs):
+  1. Primero ejecuta POST /login para obtener tu token
+  2. Ve al endpoint /admin/authorize-teacher
+  3. Agrega el token como parámetro ?token=
+  4. Ingresa los datos del profesor y ejecuta
+
+  Resultado: La próxima vez que ese email inicie sesión con Google,
+             recibirá automáticamente el rol "profesor".
+
+─────────────────────────────────────────────────────────
+3.2 VER LISTA DE PROFESORES AUTORIZADOS
+─────────────────────────────────────────────────────────
+  Método: GET /admin/authorized-teachers?token=TU_JWT
+
+  Devuelve: lista de todos los profesores pre-autorizados con:
+    - id, email, full_name, institution, authorized_at
+
+─────────────────────────────────────────────────────────
+3.3 ELIMINAR AUTORIZACIÓN DE UN PROFESOR
+─────────────────────────────────────────────────────────
+  Método: DELETE /admin/authorized-teachers/{id}?token=TU_JWT
+
+  El ID lo obtienes de la lista del paso 3.2.
+  Nota: Esto no elimina la cuenta del usuario, solo quita la
+        pre-autorización. No afecta cuentas ya creadas.
+
+─────────────────────────────────────────────────────────
+3.4 CAMBIAR EL ROL DE UN USUARIO
+─────────────────────────────────────────────────────────
+  Puedes cambiar el rol de cualquier usuario en cualquier momento.
+
+  Método: POST /admin/users/{user_id}/role?token=TU_JWT
+  Cuerpo (JSON):
+    {
+      "new_role": "profesor",
+      "reason": "Asignado como docente del curso Inglés B1"
+    }
+
+  Roles válidos: "admin" | "profesor" | "estudiante"
+
+  El cambio queda registrado en el sistema con fecha, admin
+  responsable y motivo (para auditoría).
+
+─────────────────────────────────────────────────────────
+3.5 SEMBRAR/RESTAURAR EL ADMINISTRADOR
+─────────────────────────────────────────────────────────
+  Si el admin fue eliminado o sus datos cambiaron, restaura
+  los datos originales con:
+
+  Método: POST /seed_admin
+
+  Esto garantiza que el usuario administrador predeterminado
+  exista con sus credenciales correctas.
+
+─────────────────────────────────────────────────────────
+3.6 GESTIÓN DE CONTENIDO (Lecciones y Quizzes)
+─────────────────────────────────────────────────────────
+  La creación de lecciones y quizzes se hace directamente en
+  la base de datos o mediante los endpoints:
+
+  GET  /lessons              → Ver todas las lecciones
+  GET  /quizzes              → Ver todos los quizzes
+  GET  /quizzes/{quiz_id}    → Ver preguntas de un quiz
+
+  Para agregar lecciones manualmente, edita el código en
+  backend/main.py dentro de la función on_startup() o
+  usa una herramienta de gestión de SQLite como DB Browser.
+
+─────────────────────────────────────────────────────────
+3.7 ACCESO A LA DOCUMENTACIÓN INTERACTIVA DE LA API
+─────────────────────────────────────────────────────────
+  Con el servidor activo, accede a:
+    http://localhost:8000/docs      ← Swagger UI (recomendado)
+    http://localhost:8000/redoc     ← ReDoc (solo lectura)
+
+  Desde Swagger puedes probar todos los endpoints sin herramientas
+  adicionales.
+
+================================================================================
+4. MANUAL DEL PROFESOR
+================================================================================
+
+─────────────────────────────────────────────────────────
+4.1 CÓMO OBTENER EL ROL DE PROFESOR
+─────────────────────────────────────────────────────────
+  Opción A (recomendada - Google OAuth):
+    1. Pide al administrador que autorice tu correo de Gmail
+    2. Ve a http://localhost:5173
+    3. Haz clic en "INGRESAR CON GOOGLE"
+    4. Selecciona la cuenta de Gmail autorizada
+    5. Serás identificado automáticamente como Profesor
+
+  Opción B (registro manual):
+    1. Ve a http://localhost:5173/login
+    2. Regístrate con rol = "profesor"
+    3. (El admin puede verificar y corregir el rol si es necesario)
+
+─────────────────────────────────────────────────────────
+4.2 ACCESO AL DASHBOARD DEL PROFESOR
+─────────────────────────────────────────────────────────
+  URL: http://localhost:5173/teacher
+
+  Desde el dashboard puedes:
+    - Ver el progreso general de los estudiantes
+    - Revisar resultados de quizzes
+    - Consultar las lecciones disponibles
+
+─────────────────────────────────────────────────────────
+4.3 VER PROGRESO DE ESTUDIANTES (via API)
+─────────────────────────────────────────────────────────
+  GET /users/{user_id}      → Ver perfil y logros de un estudiante
+    Respuesta incluye: nivel, XP, racha, lecciones completadas, logros
+
+─────────────────────────────────────────────────────────
+4.4 CONSULTAR RESULTADOS DE QUIZZES
+─────────────────────────────────────────────────────────
+  Los intentos de quiz se almacenan en la tabla quiz_attempts.
+  Puedes consultarlos a través de DB Browser o pedirle al
+  administrador acceso de consulta a la base de datos.
+
+================================================================================
+5. MANUAL DEL ESTUDIANTE
+================================================================================
+
+─────────────────────────────────────────────────────────
+5.1 REGISTRO DE NUEVO ESTUDIANTE
+─────────────────────────────────────────────────────────
+  En la App Móvil:
+    1. Abre la app → pantalla de Bienvenida
+    2. Toca "REGISTRARSE"
+    3. Completa: nombre de usuario, email, contraseña, nombre completo,
+       tipo y número de documento
+    4. Toca "REGISTRARSE"
+    5. Al registrarte recibirás automáticamente 50 XP (logro "Primeros Pasos")
+
+  En la Web:
+    Equivalente a través de la API POST /register o mediante
+    la pantalla de registro si está disponible en el frontend web.
+
+─────────────────────────────────────────────────────────
+5.2 INICIAR SESIÓN
+─────────────────────────────────────────────────────────
+  App Móvil:
+    - Ingresa tu número de documento y contraseña
+    - Activa "Recordar número de documento" para no escribirlo cada vez
+
+  Web:
+    - Ingresa usuario o número de documento + contraseña
+    - O usa "INGRESAR CON GOOGLE" con tu cuenta de Gmail
+
+─────────────────────────────────────────────────────────
+5.3 NAVEGAR POR LAS LECCIONES
+─────────────────────────────────────────────────────────
+  1. Desde el menú principal (Home), selecciona "Lecciones"
+  2. Verás la lista de lecciones ordenadas por nivel
+  3. Toca/haz clic en una lección para verla
+  4. Lee el contenido completamente
+  5. Toca "COMPLETAR LECCIÓN" al terminar → ¡Ganas 20 XP!
+
+  Lecciones disponibles:
+    - Vocabulario Técnico Básico    (Principiante - IT)
+    - Frases Comunes en IT          (Principiante - IT)
+    - Reuniones Efectivas           (Intermedio - Profesional)
+    - Comunicación en Crisis        (Avanzado - Soft Skills)
+
+─────────────────────────────────────────────────────────
+5.4 REALIZAR UN QUIZ
+─────────────────────────────────────────────────────────
+  1. Desde el menú principal, selecciona "Quiz"
+  2. Elige el quiz que deseas responder
+  3. Responde cada pregunta:
+     - Opción múltiple: selecciona la respuesta correcta (a, b, c o d)
+     - Completar: escribe la palabra correcta
+  4. Envía tus respuestas → ¡Ganas XP según tu puntaje!
+
+  Puntaje:
+    - Cada pregunta vale 10 puntos
+    - Ganas la mitad del puntaje en XP (ej: 80 puntos = 40 XP)
+    - Si obtienes 100% → logro "Quiz Perfecto" + 100 XP extra
+
+─────────────────────────────────────────────────────────
+5.5 USAR EL CHATBOT
+─────────────────────────────────────────────────────────
+  1. Desde el menú principal, selecciona "Chat"
+  2. Escribe tu mensaje en inglés o español
+  3. El asistente IA te responderá y ayudará con el idioma
+  4. Ejemplos de preguntas que puedes hacer:
+     - "How do I use the present simple?"
+     - "What does 'fluency' mean?"
+     - "Explain the verb to be"
+
+  NOTA: El chatbot requiere conexión a internet para funcionar.
+
+─────────────────────────────────────────────────────────
+5.6 VER TU PERFIL Y ESTADÍSTICAS
+─────────────────────────────────────────────────────────
+  1. Desde el menú principal, selecciona "Perfil"
+  2. Verás:
+     - Tu nombre y rol
+     - Nivel actual y XP acumulado
+     - Días de racha consecutivos
+     - Lecciones completadas
+     - Logros desbloqueados con fecha
+
+─────────────────────────────────────────────────────────
+5.7 SISTEMA DE NIVEL Y XP
+─────────────────────────────────────────────────────────
+  ¿Cómo subo de nivel?
+    - Cada 100 XP acumulados = 1 nivel
+    - Nivel 1 = 0 XP, Nivel 2 = 100 XP, Nivel 3 = 200 XP, etc.
+
+  ¿Cómo gano XP?
+    - Completar una lección  : +20 XP
+    - Responder un quiz      : XP = puntaje ÷ 2
+    - Quiz perfecto (100%)   : +100 XP extra
+    - Registrarse            : +50 XP (solo una vez)
+
+  ¿Qué es la racha?
+    - Si entras a la app todos los días, tu racha aumenta
+    - Al perder un día, la racha se detiene (pero no se reinicia a 0)
+    - 7 días de racha → logro "Dedicado" + 100 XP
+
+================================================================================
+6. PREGUNTAS FRECUENTES (FAQ)
+================================================================================
+
+  Q: ¿Puedo usar la app sin internet?
+  A: Las lecciones y quizzes ya guardados en el servidor pueden
+     accederse si el servidor backend está en tu red local.
+     El chatbot SIEMPRE requiere internet (consume la API de OpenAI).
+
+  Q: ¿Qué pasa si cierro la app móvil?
+  A: Tu sesión se guarda localmente. Al volver a abrir la app,
+     si el token sigue vigente (30 min), serás redirigido al Home
+     automáticamente sin tener que hacer login de nuevo.
+
+  Q: ¿Puedo registrarme como administrador?
+  A: No. El sistema bloquea el auto-registro como admin.
+     El rol de administrador es asignado únicamente por el equipo
+     de desarrollo o por otro admin existente.
+
+  Q: ¿Mi progreso se sincroniza entre la app móvil y la web?
+  A: Sí. Ambas usan el mismo backend y base de datos.
+     Tu XP, lecciones completadas y logros están en el servidor.
+
+  Q: ¿El quiz se puede repetir?
+  A: Sí, pero el XP adicional solo se otorga en el primer intento perfecto.
+     El nuevo intento sobreescribe el progreso de la lección.
+
+  Q: ¿Qué permisos pide Google OAuth?
+  A: Solo pide acceso a tu email y nombre completo (openid, email, profile).
+     No accede a Gmail, Drive ni ningún otro servicio.
+
+  Q: ¿Puedo tener cuenta con Google Y con contraseña?
+  A: Sí. Si te registras con contraseña y luego inicias sesión con
+     Google usando el mismo email, las cuentas se vinculan automáticamente.
+     Podrás usar ambos métodos.
+
+================================================================================
+7. SOLUCIÓN DE PROBLEMAS COMUNES
+================================================================================
+
+  PROBLEMA: "Error de conexión con el servidor FastAPI"
+  SOLUCIÓN: El backend no está corriendo.
+    → Ve a la carpeta backend/ y ejecuta: python main.py
+    → Verifica que el puerto 8000 esté libre
+
+  PROBLEMA: "Error Google: invalid_state"
+  SOLUCIÓN: El estado CSRF expiró o el servidor se reinició durante el flujo.
+    → Haz clic en "INGRESAR CON GOOGLE" de nuevo (no uses el botón atrás)
+
+  PROBLEMA: "El chatbot no responde"
+  SOLUCIÓN: La API Key de OpenAI no está configurada o es inválida.
+    → Verifica OPENAI_API_KEY en backend/.env
+    → Asegúrate de tener saldo en tu cuenta de OpenAI
+
+  PROBLEMA: "No puedo iniciar sesión con mi número de documento"
+  SOLUCIÓN: En la app móvil, el identificador DEBE ser el número de documento.
+    → Verifica que sea exactamente el mismo que usaste al registrarte
+    → No incluyas espacios ni guiones
+
+  PROBLEMA: "Mi cuenta Google aparece como 'estudiante' pero debería ser 'profesor'"
+  SOLUCIÓN: El admin debe autorizar tu email previamente O cambiar tu rol.
+    → Contacta al administrador del sistema
+    → El admin usa: POST /admin/users/{tu_id}/role
+
+  PROBLEMA: La página web muestra error al abrir http://localhost:5173
+  SOLUCIÓN: El servidor de desarrollo del frontend no está corriendo.
+    → Ve a web_frontend/ y ejecuta: npm run dev
+
+================================================================================
+  FIN DEL MANUAL DE USO
+================================================================================

@@ -1,0 +1,302 @@
+================================================================================
+  WE SPEAK - GUÍA DE INSTALACIÓN Y DESPLIEGUE (ACTUALIZADO v2.0)
+  Versión: 2.0  |  Fecha: 15 Abril 2026
+  Para: Desarrolladores y Administradores del Sistema
+================================================================================
+
+CAMBIOS EN v2.0
+───────────────
+✅ Requisito estricto: Python 3.11.x (para compatibilidad con Kivy 2.3)
+✅ Entorno virtual backend: venv_311 (en lugar de venv_backend)
+✅ Se incluyen scripts de seed para lecciones y quizzes
+✅ Se proporciona setup_environment.bat para automatización
+
+================================================================================
+1. REQUISITOS DEL SISTEMA
+================================================================================
+
+  SOFTWARE REQUERIDO
+  ──────────────────
+  Python          : 3.11.x (RECOMENDADO) o 3.10+
+  Node.js         : 18 o superior
+  npm             : 9 o superior (viene con Node.js)
+  Sistema Operativo: Windows 10/11, macOS 12+, Ubuntu 20.04+
+
+  CUENTAS EXTERNAS REQUERIDAS
+  ───────────────────────────
+  Google Cloud Console : Para OAuth 2.0
+  OpenAI               : Para el chatbot (API Key requerida)
+
+  RECURSOS MÍNIMOS
+  ─────────────────
+  RAM   : 4 GB
+  Disco : 2 GB libres
+  Red   : Conexión a internet (para OAuth y chatbot)
+
+================================================================================
+2. INSTALACIÓN DEL BACKEND (FastAPI - Python 3.11)
+================================================================================
+
+  OPCIÓN A: SETUP AUTOMÁTICO (RECOMENDADO)
+  ─────────────────────────────────────────
+
+  1. En el directorio raíz, haz doble clic en:
+     setup_environment.bat
+
+  Este script:
+    ✅ Crea venv_311 con Python 3.11
+    ✅ Instala todas las dependencias
+    ✅ Crea la base de datos
+    ✅ Carga 18 lecciones
+    ✅ Carga 6 quizzes
+
+  ─────────────────────────────────────────────────────────────────────────
+
+  OPCIÓN B: SETUP MANUAL
+  ──────────────────────
+
+  PASO 1: Navegar a backend
+    Windows:
+      cd backend
+
+    macOS/Linux:
+      cd backend
+
+  PASO 2: Crear entorno virtual con Python 3.11
+    Windows:
+      py -3.11 -m venv venv_311
+      venv_311\Scripts\activate
+
+    macOS/Linux:
+      python3.11 -m venv venv_311
+      source venv_311/bin/activate
+
+  PASO 3: Instalar dependencias
+    pip install -r requirements.txt
+
+  PASO 4: Crear base de datos con seed data
+    python create_lessons_seed.py
+    python create_quizzes_seed.py
+
+  PASO 5: Verificar instalación
+    python -m py_compile main.py
+    echo "OK" si no hay errores
+
+  PASO 6: Ejecutar servidor
+    python main.py
+
+    Debería ver:
+      INFO:     Uvicorn running on http://127.0.0.1:8000
+
+================================================================================
+3. INSTALACIÓN DEL FRONTEND MÓVIL (Kivy - Python 3.11)
+================================================================================
+
+  PASO 1: Navegar a mobile
+    cd mobile
+
+  PASO 2: Activar entorno (ya existe en venv/)
+    Windows:
+      venv\Scripts\activate
+
+    macOS/Linux:
+      source venv/bin/activate
+
+  PASO 3: Verificar Kivy
+    python -c "import kivy; print(kivy.__version__)"
+
+  PASO 4: Ejecutar aplicación
+    python main.py
+
+================================================================================
+4. INSTALACIÓN DEL FRONTEND WEB (React + Vite)
+================================================================================
+
+  PASO 1: Navegar a web_frontend
+    cd web_frontend
+
+  PASO 2: Instalar dependencias Node.js
+    npm install
+
+  PASO 3: Ejecutar en desarrollo
+    npm run dev
+
+    Debería ver:
+      VITE v8.x running at:
+        > Local:   http://localhost:5173/
+
+  PASO 4: Crear build para producción
+    npm run build
+    npm run preview
+
+================================================================================
+5. CONFIGURACIÓN DE GOOGLE OAUTH 2.0
+================================================================================
+
+  Ya está configurado en backend/.env
+
+  Variables necesarias:
+    GOOGLE_CLIENT_ID="<tu_client_id>"
+    GOOGLE_CLIENT_SECRET="<tu_secret>"
+    GOOGLE_REDIRECT_URI="http://localhost:8000/auth/google/callback"
+
+  Cambiar solo si necesitas credenciales diferentes.
+
+================================================================================
+6. PRIMER ARRANQUE DEL SISTEMA (COMPLETO)
+================================================================================
+
+  Terminal 1 - Backend:
+  ─────────────────────
+  cd backend
+  venv_311\Scripts\python.exe main.py
+  # Espera a: INFO:     Uvicorn running on http://127.0.0.1:8000
+
+  Terminal 2 - Mobile (Windows):
+  ──────────────────────────────
+  cd mobile
+  venv\Scripts\python.exe main.py
+  # La app Kivy debería abrir en ventana
+
+  Terminal 3 - Web (opcional):
+  ────────────────────────────
+  cd web_frontend
+  npm run dev
+  # Accede a http://localhost:5173
+
+  Crear usuario de prueba:
+  ───────────────────────
+  Username: juanfza97
+  Password: 12345678
+  (Si no existe, se crea al correr create_lessons_seed.py)
+
+================================================================================
+7. COMANDOS DE OPERACIÓN DIARIA
+================================================================================
+
+  Iniciar Backend
+  ───────────────
+  cd backend
+  venv_311\Scripts\python.exe main.py
+
+  Iniciar Mobile
+  ──────────────
+  cd mobile
+  venv\Scripts\python.exe main.py
+
+  Iniciar Web
+  ───────────
+  cd web_frontend
+  npm run dev
+
+  Recrear Base de Datos
+  ─────────────────────
+  cd backend
+  venv_311\Scripts\python.exe create_lessons_seed.py
+  venv_311\Scripts\python.exe create_quizzes_seed.py
+
+  Acceder a documentación API interactiva
+  ──────────────────────────────────────
+  http://localhost:8000/docs
+
+================================================================================
+8. COMPILACIÓN PARA PC (Windows Executable)
+================================================================================
+
+  Crear .exe con PyInstaller:
+    cd backend
+    venv_311\Scripts\pip install pyinstaller
+    pyinstaller --onefile main.py
+
+  Resultado: dist/main.exe
+
+  Para Mobile:
+    cd mobile
+    venv\Scripts\pip install pyinstaller
+    pyinstaller --onefile main.py
+
+  Resultado: dist/main.exe
+
+================================================================================
+9. COMPILACIÓN PARA MÓVIL (Android APK)
+================================================================================
+
+  Usar Buildozer (instalado en mobile/buildozer.spec):
+    cd mobile
+    venv\Scripts\pip install buildozer cython==0.29.32
+    buildozer android debug
+
+  Resultado: bin/WESpeak-0.1-debug.apk
+
+  Requisitos adicionales:
+    - Java Development Kit (JDK)
+    - Android SDK
+    - Android NDK
+
+================================================================================
+10. DESPLIEGUE EN PRODUCCIÓN
+================================================================================
+
+  Cambios de configuración requeridos:
+
+  1. Backend (.env):
+     - Cambiar SECRET_KEY a valor seguro (mínimo 32 caracteres)
+     - Usar PostgreSQL en lugar de SQLite
+     - Configurar CORS allow_origins específicamente
+     - Habilitar HTTPS (SSL_KEYFILE, SSL_CERTFILE)
+
+  2. Servidor:
+     - Usar Gunicorn en lugar de Uvicorn para desarrollo
+     - Configurar Nginx como proxy reverso
+     - Habilitar compresión gzip
+     - Configurar logs y monitoreo
+
+  3. Base de datos:
+     - Migrar de SQLite a PostgreSQL
+     - Hacer backups regularmente
+     - Configurar réplicas
+
+  4. Seguridad:
+     - Implementar rate limiting
+     - Usar HTTPS obligatorio
+     - Configurar firewall
+
+================================================================================
+11. SOLUCIÓN DE PROBLEMAS DE INSTALACIÓN
+================================================================================
+
+  Error: "Python 3.11 not found"
+  ──────────────────────────────
+  Solución: Instalar Python 3.11 desde python.org
+  Verificar: py -3.11 --version
+
+  Error: "ModuleNotFoundError: No module named 'kivy'"
+  ────────────────────────────────────────────────────
+  Solución:
+    cd mobile
+    venv\Scripts\pip install kivy[base]
+
+  Error: "Cannot connect to http://localhost:8000"
+  ─────────────────────────────────────────────────
+  Verificar:
+    1. Backend está corriendo? Ver Terminal 1
+    2. Puerto 8000 no está en uso: netstat -an | findstr :8000
+    3. Firewall permite localhost:8000
+
+  Error: "table lessons has no column named level"
+  ────────────────────────────────────────────────
+  Solución: Eliminar app.db y ejecutar seed nuevamente
+    rm app.db
+    python create_lessons_seed.py
+    python create_quizzes_seed.py
+
+  Error: "Login inválido"
+  ──────────────────────
+  Verificar:
+    1. Usuario existe: SELECT * FROM users WHERE username='juanfza97';
+    2. Crear usuario si no existe (ver sección 6)
+    3. Contraseña correcta: 12345678
+
+================================================================================
+FIN DE GUÍA DE INSTALACIÓN
+================================================================================

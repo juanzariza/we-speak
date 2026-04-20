@@ -1,0 +1,318 @@
+================================================================================
+  WE SPEAK - DIAGRAMA Y ESQUEMA DE BASE DE DATOS
+  Motor: SQLite (archivo: backend/app.db)
+  ORM: SQLAlchemy 2.x
+  Versión: 1.0  |  Fecha: Abril 2026
+================================================================================
+
+================================================================================
+DIAGRAMA ENTIDAD-RELACIÓN (notación simplificada)
+================================================================================
+
+  ┌──────────────────────┐          ┌─────────────────────────┐
+  │         users        │          │    authorized_teachers   │
+  │──────────────────────│          │─────────────────────────│
+  │ PK id                │          │ PK id                   │
+  │    username (UNIQUE) │          │    email (UNIQUE)        │
+  │    email (UNIQUE)    │          │    full_name             │
+  │    hashed_password   │◄─────────│ FK authorized_by_admin  │
+  │    role              │          │    institution           │
+  │    full_name         │          │    authorized_at         │
+  │    created_at        │          └─────────────────────────┘
+  │    level             │
+  │    xp                │          ┌─────────────────────────┐
+  │    streak_days       │          │    role_change_logs      │
+  │    last_login        │          │─────────────────────────│
+  │    documento_tipo    │◄─────────│ FK user_id              │
+  │    documento_numero  │◄─────────│ FK changed_by_admin     │
+  │    google_id (UNIQUE)│          │ PK id                   │
+  │    oauth_provider    │          │    old_role             │
+  └──────────┬───────────┘          │    new_role             │
+             │                      │    changed_at            │
+    ┌────────┼───────────────────────────reason               │
+    │        │                      └─────────────────────────┘
+    │        │
+    │   ┌────▼──────────────┐
+    │   │  lesson_progress  │       ┌─────────────────────────┐
+    │   │──────────────────-│       │        lessons           │
+    │   │ PK id             │       │─────────────────────────│
+    │   │ FK user_id  ──────┘       │ PK id                   │
+    │   │ FK lesson_id ─────────────│    title                │
+    │   │    completed  ◄───────────│    content (TEXT)       │
+    │   │    completed_at           │    audio_url            │
+    │   │    time_spent             │    category             │
+    │   │                           │    level                │
+    │   └───────────────────┘       │    difficulty           │
+    │                               │    order                │
+    │   ┌───────────────────┐       │    created_at           │
+    │   │   quiz_attempts   │       └──────────┬──────────────┘
+    │   │───────────────────│                  │
+    │   │ PK id             │       ┌──────────▼──────────────┐
+    │   │ FK user_id ───────┘       │         quizzes          │
+    │   │ FK quiz_id ───────────────│─────────────────────────│
+    │   │    score                  │ PK id                   │
+    │   │    total_questions        │ FK lesson_id            │
+    │   │    completed_at           │    title                │
+    │   └───────────────────┘       └──────────┬──────────────┘
+    │                                          │
+    │   ┌───────────────────┐       ┌──────────▼──────────────┐
+    │   │  user_achievements│       │      quiz_questions      │
+    │   │───────────────────│       │─────────────────────────│
+    │   │ PK id             │       │ PK id                   │
+    │   │ FK user_id ───────┘       │ FK quiz_id              │
+    │   │ FK achievement_id─────────│    question_type        │
+    │   │    earned_at      ◄───────│    question (TEXT)      │
+    │   └───────────────────┘       │    option_a/b/c/d       │
+    │                               │    correct_answer       │
+    │   ┌───────────────────┐       │    points               │
+    └───│    achievements   │       └─────────────────────────┘
+        │───────────────────│
+        │ PK id             │
+        │    name           │
+        │    description    │
+        │    icon           │
+        │    xp_reward      │
+        └───────────────────┘
+
+================================================================================
+DESCRIPCIÓN DETALLADA DE CADA TABLA
+================================================================================
+
+──────────────────────────────────────────────────────────────────────────────
+TABLA: users
+──────────────────────────────────────────────────────────────────────────────
+Propósito: Almacena todos los usuarios del sistema (admin, profesores, estudiantes)
+
+  Columna           Tipo SQL    Restricciones          Descripción
+  ────────────────  ──────────  ─────────────────────  ──────────────────────────────────
+  id                INTEGER     PK, AUTO_INCREMENT      Identificador único del usuario
+  username          VARCHAR     UNIQUE, NOT NULL        Nombre de usuario para login
+  email             VARCHAR     UNIQUE, NOT NULL        Correo electrónico
+  hashed_password   VARCHAR     NULLABLE                Hash bcrypt de la contraseña
+                                                        NULL para usuarios OAuth puro
+  role              VARCHAR     DEFAULT='estudiante'    'admin' | 'profesor' | 'estudiante'
+  full_name         VARCHAR     NULLABLE                Nombre completo
+  created_at        DATETIME    DEFAULT=NOW             Fecha de registro
+  level             INTEGER     DEFAULT=1               Nivel calculado del XP
+  xp                INTEGER     DEFAULT=0               Puntos de experiencia acumulados
+  streak_days       INTEGER     DEFAULT=0               Días consecutivos de acceso
+  last_login        DATETIME    DEFAULT=NOW             Fecha/hora del último login
+  documento_tipo    VARCHAR     NULLABLE                'CC' | 'TI' | 'CE' | 'Pasaporte'
+  documento_numero  VARCHAR     NULLABLE, INDEX         Número de documento de identidad
+  google_id         VARCHAR     UNIQUE, NULLABLE        ID único de cuenta Google (sub)
+  oauth_provider    VARCHAR     NULLABLE                'google' | NULL
+
+Índices creados automáticamente:
+  - idx_users_id           (PRIMARY KEY)
+  - idx_users_username     (UNIQUE)
+  - idx_users_email        (UNIQUE)
+  - idx_users_documento_numero (INDEX)
+  - idx_users_google_id    (UNIQUE)
+
+Reglas de negocio:
+  - Un usuario puede tener contraseña Y google_id (cuenta híbrida)
+  - Si hashed_password es NULL, solo puede autenticarse con Google
+  - El rol 'admin' no puede asignarse en el endpoint /register
+  - Nivel = (xp ÷ 100) + 1  (calculado en runtime, guardado en BD)
+
+──────────────────────────────────────────────────────────────────────────────
+TABLA: authorized_teachers
+──────────────────────────────────────────────────────────────────────────────
+Propósito: Lista blanca de correos autorizados para obtener rol 'profesor' al
+           iniciar sesión con Google por primera vez.
+
+  Columna               Tipo SQL  Restricciones   Descripción
+  ───────────────────── ──────── ─────────────── ───────────────────────────────
+  id                    INTEGER  PK              Identificador único
+  email                 VARCHAR  UNIQUE,NOT NULL Email del profesor a autorizar
+  full_name             VARCHAR  NULLABLE        Nombre del profesor
+  institution           VARCHAR  NULLABLE        Institución de procedencia
+  authorized_at         DATETIME DEFAULT=NOW     Cuándo fue autorizado
+  authorized_by_admin   INTEGER  FK→users.id     ID del admin que autorizó
+
+Flujo de uso:
+  Admin llama POST /admin/authorize-teacher
+  → registro aquí con el email del profesor
+  → Cuando ese email inicia sesión con Google → rol = 'profesor'
+
+──────────────────────────────────────────────────────────────────────────────
+TABLA: role_change_logs
+──────────────────────────────────────────────────────────────────────────────
+Propósito: Auditoría de todos los cambios de rol realizados por administradores.
+
+  Columna           Tipo SQL  Restricciones    Descripción
+  ──────────────── ──────── ────────────────  ──────────────────────────────
+  id               INTEGER  PK               Identificador único del registro
+  user_id          INTEGER  FK→users.id      Usuario cuyo rol fue cambiado
+  old_role         VARCHAR  NOT NULL         Rol anterior
+  new_role         VARCHAR  NOT NULL         Nuevo rol asignado
+  changed_by_admin INTEGER  FK→users.id      Admin que realizó el cambio
+  changed_at       DATETIME DEFAULT=NOW      Fecha y hora del cambio
+  reason           VARCHAR  NULLABLE         Motivo del cambio de rol
+
+──────────────────────────────────────────────────────────────────────────────
+TABLA: lessons
+──────────────────────────────────────────────────────────────────────────────
+Propósito: Contenido educativo del sistema.
+
+  Columna    Tipo SQL  Restricciones    Descripción
+  ────────── ──────── ───────────────  ──────────────────────────────────────
+  id         INTEGER  PK               Identificador único
+  title      VARCHAR  NOT NULL         Título de la lección
+  content    TEXT     NOT NULL         Contenido completo (texto largo)
+  audio_url  VARCHAR  NULLABLE         URL del recurso de audio (si existe)
+  category   VARCHAR  NULLABLE         Categoría: "Basics" | "Grammar" | etc.
+  level      VARCHAR  NOT NULL         "PRINCIPIANTE" | "INTERMEDIO" | "AVANZADO"
+  module     VARCHAR  NULLABLE         Módulo temático del nivel
+  order      INTEGER  DEFAULT=0        Orden de aparición en la lista
+  created_at DATETIME DEFAULT=NOW      Fecha de creación
+
+Datos iniciales (seed):
+  1. Introduction to English (Basics, beginner, order=1)
+  2. Verb To Be (Grammar, beginner, order=2)
+  3. Present Simple (Grammar, intermediate, order=3)
+
+──────────────────────────────────────────────────────────────────────────────
+TABLA: quizzes
+──────────────────────────────────────────────────────────────────────────────
+Propósito: Evaluaciones asociadas a lecciones.
+
+  Columna   Tipo SQL  Restricciones  Descripción
+  ────────── ──────── ─────────────  ──────────────────────────────────────
+  id         INTEGER  PK             Identificador único
+  lesson_id  INTEGER  FK→lessons.id  Lección a la que pertenece el quiz
+  title      VARCHAR  NOT NULL       Título del quiz
+
+Relación: Una lección puede tener múltiples quizzes (actualmente 1:1).
+
+──────────────────────────────────────────────────────────────────────────────
+TABLA: quiz_questions
+──────────────────────────────────────────────────────────────────────────────
+Propósito: Preguntas individuales de cada quiz.
+
+  Columna        Tipo SQL  Restricciones  Descripción
+  ────────────── ──────── ─────────────  ──────────────────────────────────────
+  id             INTEGER  PK             Identificador único
+  quiz_id        INTEGER  FK→quizzes.id  Quiz al que pertenece
+  question_type  VARCHAR  DEFAULT=...    "multiple_choice" | "fill_in_blank"
+  question       TEXT     NOT NULL       Texto de la pregunta
+  option_a       VARCHAR  NULLABLE       Opción A (solo multiple_choice)
+  option_b       VARCHAR  NULLABLE       Opción B (solo multiple_choice)
+  option_c       VARCHAR  NULLABLE       Opción C (solo multiple_choice)
+  option_d       VARCHAR  NULLABLE       Opción D (solo multiple_choice)
+  correct_answer VARCHAR  NOT NULL       Respuesta correcta ("a","b","c","d" o palabra)
+  points         INTEGER  DEFAULT=10     Puntos que vale esta pregunta
+
+Nota: Las respuestas se comparan en minúsculas para evitar errores de capitalización.
+
+──────────────────────────────────────────────────────────────────────────────
+TABLA: quiz_attempts
+──────────────────────────────────────────────────────────────────────────────
+Propósito: Registro histórico de cada intento de quiz por usuario.
+
+  Columna          Tipo SQL  Restricciones    Descripción
+  ──────────────── ──────── ───────────────   ──────────────────────────────────
+  id               INTEGER  PK               Identificador único
+  user_id          INTEGER  FK→users.id      Usuario que respondió
+  quiz_id          INTEGER  FK→quizzes.id    Quiz respondido
+  score            INTEGER  NULLABLE         Puntaje obtenido
+  total_questions  INTEGER  NULLABLE         Total de preguntas del quiz
+  completed_at     DATETIME DEFAULT=NOW      Fecha y hora del intento
+
+──────────────────────────────────────────────────────────────────────────────
+TABLA: achievements
+──────────────────────────────────────────────────────────────────────────────
+Propósito: Catálogo de logros disponibles en el sistema.
+
+  Columna      Tipo SQL  Restricciones  Descripción
+  ──────────── ──────── ─────────────  ──────────────────────────────────────
+  id           INTEGER  PK             Identificador único
+  name         VARCHAR  NOT NULL       Nombre del logro
+  description  TEXT     NOT NULL       Descripción del logro
+  icon         VARCHAR  NULLABLE       Emoji o símbolo representativo
+  xp_reward    INTEGER  DEFAULT=50     XP que otorga al desbloquearse
+
+Logros predefinidos (seed):
+  "Primeros Pasos"  🎉  Registrarse en la app         50 XP
+  "Quiz Perfecto"   🏆  Obtener 100% en un quiz       100 XP
+  "Principiante"    📚  Completar 5 lecciones          75 XP
+  "Dedicado"        🔥  7 días de racha consecutivos  100 XP
+  "Experto"         ⭐  Alcanzar el nivel 10          200 XP
+
+──────────────────────────────────────────────────────────────────────────────
+TABLA: user_achievements
+──────────────────────────────────────────────────────────────────────────────
+Propósito: Relación N:M entre usuarios y logros desbloqueados.
+
+  Columna         Tipo SQL  Restricciones      Descripción
+  ──────────────  ──────── ─────────────────  ──────────────────────────────────
+  id              INTEGER  PK                 Identificador único
+  user_id         INTEGER  FK→users.id        Usuario que obtuvo el logro
+  achievement_id  INTEGER  FK→achievements.id Logro obtenido
+  earned_at       DATETIME DEFAULT=NOW        Fecha en que se desbloqueó
+
+──────────────────────────────────────────────────────────────────────────────
+TABLA: lesson_progress
+──────────────────────────────────────────────────────────────────────────────
+Propósito: Registro del progreso de cada usuario en cada lección.
+
+  Columna       Tipo SQL  Restricciones   Descripción
+  ──────────── ──────── ─────────────── ──────────────────────────────────────
+  id           INTEGER  PK              Identificador único
+  user_id      INTEGER  FK→users.id     Usuario
+  lesson_id    INTEGER  FK→lessons.id   Lección
+  completed    BOOLEAN  DEFAULT=False   Si la lección fue completada
+  completed_at DATETIME NULLABLE        Cuándo se completó
+  time_spent   INTEGER  NULLABLE        Tiempo invertido (segundos)
+
+================================================================================
+RESUMEN DE RELACIONES
+================================================================================
+
+  Tabla origen        Relación      Tabla destino       Descripción
+  ──────────────────  ────────────  ──────────────────  ─────────────────────────────
+  users               1:N           lesson_progress     Un usuario completa N lecciones
+  users               1:N           quiz_attempts       Un usuario intenta N quizzes
+  users               N:M           achievements        Un usuario tiene N logros
+                                    (via user_achievements)
+  users               1:N           role_change_logs    Un usuario tiene N cambios de rol
+  users (admin)       1:N           authorized_teachers Un admin autoriza N profesores
+  lessons             1:N           quizzes             Una lección tiene N quizzes
+  quizzes             1:N           quiz_questions      Un quiz tiene N preguntas
+  quizzes             1:N           quiz_attempts       Un quiz tiene N intentos
+
+================================================================================
+HERRAMIENTAS PARA EXPLORAR LA BASE DE DATOS
+================================================================================
+
+  Opción 1: DB Browser for SQLite (Interfaz gráfica - Recomendada)
+  ─────────────────────────────────────────────────────────────────
+  Descarga gratuita: https://sqlitebrowser.org/
+  Uso: Abrir el archivo backend/app.db
+       Permite ver, editar y consultar las tablas visualmente.
+
+  Opción 2: Línea de comandos SQLite
+  ────────────────────────────────────
+  cd backend
+  sqlite3 app.db
+  .tables                          → Lista todas las tablas
+  .schema users                    → Muestra estructura de la tabla users
+  SELECT * FROM users;             → Ver todos los usuarios
+  SELECT * FROM users WHERE role='admin';
+  SELECT * FROM lesson_progress WHERE user_id=1;
+  .quit                            → Salir
+
+  Opción 3: Python interactivo
+  ────────────────────────────
+  cd backend
+  venv_backend\Scripts\activate
+  python
+  >>> from database import SessionLocal
+  >>> from models import User
+  >>> db = SessionLocal()
+  >>> db.query(User).all()
+  >>> db.close()
+
+================================================================================
+  FIN DEL DOCUMENTO DE BASE DE DATOS
+================================================================================
